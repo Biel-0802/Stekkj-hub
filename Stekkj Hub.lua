@@ -7,6 +7,7 @@
 -- Base v138: Auto Win Sheriff usa a mesma rotina do Q uma vez e reseta 3 s depois; Innocent apenas reseta.
 -- Base v137: Anti AFK refeito com Player.Idled, VirtualUser e fallback VirtualInputManager.
 -- v180: Anti AFK tambem monitora inatividade local e tenta entrada sem mover o avatar.
+-- v182: reduz varreduras globais repetidas no MM2; descoberta de Remote em uma unica passada.
 -- Base v136: tema Borboletas; farm aguarda mapa ativo e escaneia moedas so no mapa.
 -- stekkj v134: Auto Hop 3 Players tambem ativa Auto Farm Underground, Auto Win e bolsa 40; reaplica apos teleporte.
 -- Base v133: borboletas usam modelo 3D gratuito Pink Butterflies do Creator Store.
@@ -5629,11 +5630,8 @@ function X.roleRemote()
         X.cachedRoleRemote=found
         return found
     end
-    -- Se o remote ainda nao existe, nao varrer ReplicatedStorage em todo poll.
-    -- A busca completa fica limitada a uma tentativa a cada 12 segundos.
-    local now=os.clock()
-    if now<(X.roleRemoteRetryAt or 0) then return nil end
-    X.roleRemoteRetryAt=now+12
+    -- Instala o listener uma vez. A varredura de compatibilidade ocorre no
+    -- maximo uma vez por sessao; depois novos remotes sao capturados por evento.
     if not X.roleRemoteListenerReady then
         X.roleRemoteListenerReady=true
         connect(Replicated.DescendantAdded,function(obj)
@@ -5641,7 +5639,10 @@ function X.roleRemote()
                 X.cachedRoleRemote=obj
             end
         end)
+        X.roleRemoteInitialScanDone=false
     end
+    if X.roleRemoteInitialScanDone then return nil end
+    X.roleRemoteInitialScanDone=true
     for _,obj in ipairs(Replicated:GetDescendants()) do
         if obj.Name=="GetPlayerData" and obj:IsA("RemoteFunction") then
             X.cachedRoleRemote=obj
@@ -6426,7 +6427,7 @@ function X.updateESP()
     end
     if cfg.espCoins then
         local now=os.clock()
-        if now>=(X.coinEspNextScan or 0) then X.coinEspNextScan=now+1.25; X.scanCoins() end
+        if now>=(X.coinEspNextScan or 0) then X.coinEspNextScan=now+2.0; X.scanCoins() end
         for _,coin in ipairs(state.coins or {}) do
             if X.validCoin(coin) then X.paint(coin,Color3.fromRGB(255,205,45),wanted,nil) end
         end
@@ -8257,7 +8258,7 @@ function X.mapTick(force)
     local v=X.mapVote
     local now=os.clock()
     if not force and now<(v.scanAt or -math.huge) then return end
-    v.scanAt=now+1.0 -- leitura completa do Workspace no maximo 1 vez/segundo
+    v.scanAt=now+2.5 -- leitura completa do Workspace no maximo a cada 2,5 segundos
     if not cfg.mapVoteEnabled then
         X.mapSetStatus("Votacao automatica desligada")
         return
