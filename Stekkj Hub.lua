@@ -1091,6 +1091,8 @@ end)
 -- Auto Click: ponto de tela preciso, tecla configuravel e janela de estado.
 cfg.autoClickMode=cfg.autoClickMode or "Clique esquerdo"
 cfg.autoClickMiniWindow=cfg.autoClickMiniWindow~=false
+-- Inclui a preferencia no Auto Save, pois esta opcao e criada depois de X.defaults.
+X.defaults.autoClickMiniWindow=true
 X.autoClickRunning=false
 X.autoClickSelecting=false
 X.autoClickKeyCapture=false
@@ -1191,6 +1193,7 @@ switch("Player","Janela de status do Auto Click","autoClickMiniWindow",function(
     cfg.autoClickMiniWindow=not cfg.autoClickMiniWindow
     updateAutoClickMiniWindow()
     refresh()
+    if X.scheduleAutoSave then X.scheduleAutoSave() end
 end)
 switch("Player","Auto Click","autoClick",function() return X.autoClickRunning end,toggleAutoClick)
 X.choice("Player","Modo do Auto Click","autoClickMode",{"Clique esquerdo","Clique direito","Tecla"})
